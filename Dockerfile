@@ -8,7 +8,7 @@
 
 # ---- Stage 1: Build Frontend Assets ----
 # node:22-alpine (Node 22.23.3)، البصمة في 2026-10-16
-FROM node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 AS frontend
+FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS frontend
 
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -22,7 +22,7 @@ RUN --mount=type=secret,id=vite_env,target=/app/.env.production,required=true np
 
 # ---- Stage 2: PHP Production Image ----
 # php:8.3-fpm-alpine (PHP 8.3.35)، البصمة في 2026-10-16
-FROM php:8.3-fpm-alpine@sha256:454b11c8907e32878ce92e87b13c14e1bbe6e1b10f4f96d4a19c9b62ec675d41 AS production
+FROM php:8.3-fpm-alpine@sha256:1180fcd9c96923142c08b3bb6b7fac865dbf3c802fc9f42982e5323aedee97a8 AS production
 
 # Install system dependencies
 RUN apk add --no-cache \
