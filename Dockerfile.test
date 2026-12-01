@@ -2,7 +2,7 @@
 # نفس أساس الإنتاج لتُشارَك الطبقات، دون كروميوم ولا nginx.
 # تُشغَّل بـ --network none: لا شيء يخرج إلى ميتا أو النموذج أو FCM.
 # البصمة نفسها في Dockerfile (E26.8)
-FROM php:8.3-fpm-alpine@sha256:454b11c8907e32878ce92e87b13c14e1bbe6e1b10f4f96d4a19c9b62ec675d41
+FROM php:8.3-fpm-alpine@sha256:1180fcd9c96923142c08b3bb6b7fac865dbf3c802fc9f42982e5323aedee97a8
 
 # ffmpeg لاختبارات المحوّل الفعلي (E34، مجموعة ffmpeg)؛ بدونه تُتخطى ويبقى المزيّف
 # bash وcoreutils وfindutils (GNU): سكربتات المضيف (scripts/backup/*.sh وسطر doctor في entrypoint) تُختبر بأدوات المضيف نفسها، لا busybox
