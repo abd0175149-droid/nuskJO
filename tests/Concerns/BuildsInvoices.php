@@ -28,6 +28,9 @@ trait BuildsInvoices
     /** فاتورة بحقول مختصرة: created_by وsold_by وstatus وprofit_jod... */
     protected function rawInvoice(array $attrs = []): Invoice
     {
+        if (!array_key_exists('created_by', $attrs)) {
+            $attrs['created_by'] = User::factory()->create()->id;
+        }
         $id = DB::table('invoices')->insertGetId($attrs + [
             'invoice_number' => 'INV-T-'.uniqid(),
             'client_id' => Client::factory()->create()->id,
