@@ -136,6 +136,7 @@ const sections = [
             { icon: '📈', label: 'الملخص اليومي', route: '/reports/daily-summary', module: 'reports', permission: 'reports.view' },
             { icon: '✈️', label: 'المسافرون بتاريخ', route: '/reports/trip-date', module: 'reports', permission: 'reports.trip_date' },
             { icon: '🧑‍💼', label: 'أرباح الموظفين', route: '/reports/employee-profit', module: 'reports', permission: 'reports.employee_profit' },
+            { icon: '💵', label: 'عمولاتي', route: '/reports/commissions', module: 'reports', permission: 'reports.commissions' },
             { icon: '📑', label: 'تقارير HR', route: '/hr/reports', module: 'hr_reports' },
             { icon: '👥', label: 'المستخدمين', route: '/users', module: 'users' },
             { icon: '⚙️', label: 'الإعدادات', route: '/settings', module: 'settings' },

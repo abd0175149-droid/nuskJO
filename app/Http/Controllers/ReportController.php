@@ -216,6 +216,66 @@ class ReportController extends Controller
     }
 
     /**
+     * العمولات (قرار المالك 2026-12-18): حصص الموظفين من عمولات الفواتير المعتمدة، بشهر تاريخ الفاتورة.
+     * من يرى كل الفواتير يرى ملخصاً لكل موظف ويفلتر؛ وغيره يرى حصصه وحده («عمولاتي»). رقم في التقرير فقط.
+     */
+    public function commissions(Request $request)
+    {
+        $user = auth()->user();
+        abort_unless($user->can('reports.commissions'), 403);
+
+        $from = $request->from ?: now()->startOfMonth()->toDateString();
+        $to = $request->to ?: now()->toDateString();
+        $seesAll = \App\Support\InvoiceVisibility::seesAll($user);
+        $employeeId = $seesAll ? ($request->employee_id ?: null) : ($user->employee?->id ?? 0);
+
+        $rows = DB::table('invoice_commissions as ic')
+            ->join('invoices as i', 'i.id', '=', 'ic.invoice_id')
+            ->leftJoin('clients as c', 'c.id', '=', 'i.client_id')
+            ->leftJoin('employees as e', 'e.id', '=', 'ic.employee_id')
+            ->leftJoin('users as u', 'u.id', '=', 'e.user_id')
+            ->where('i.status', 'approved')->whereNull('i.deleted_at')
+            ->whereBetween('i.invoice_date', [$from, $to.' 23:59:59'])
+            ->when($employeeId !== null, fn ($q) => $q->where('ic.employee_id', $employeeId))
+            ->orderBy('i.invoice_date')->orderBy('i.id')->orderBy('ic.id')
+            ->get([
+                'i.id as invoice_id', 'i.invoice_number', 'i.invoice_date', 'c.name as client', 'ic.employee_id', 'u.name as employee',
+                'i.commission_base_profit_jod as profit', 'i.commission_percent as percent', 'ic.share_percent as share', 'ic.amount_jod as amount',
+            ])
+            ->map(fn ($r) => [
+                'invoice_id' => (int) $r->invoice_id,
+                'invoice_number' => $r->invoice_number,
+                'invoice_date' => substr((string) $r->invoice_date, 0, 10),
+                'client' => $r->client,
+                'employee_id' => (int) $r->employee_id,
+                'employee' => $r->employee ?: ('موظف #'.$r->employee_id),
+                'profit' => round((float) $r->profit, 3),
+                'percent' => (float) $r->percent,
+                'share' => (float) $r->share,
+                'amount' => round((float) $r->amount, 3),
+            ]);
+
+        $summary = $seesAll ? $rows->groupBy('employee_id')->map(fn ($g) => [
+            'employee_id' => $g->first()['employee_id'],
+            'employee' => $g->first()['employee'],
+            'invoices' => $g->pluck('invoice_id')->unique()->count(),
+            'profit' => round($g->sum('profit'), 3),
+            'amount' => round($g->sum('amount'), 3),
+        ])->sortByDesc('amount')->values() : null;
+
+        return Inertia::render('Reports/Commissions', [
+            'title' => $seesAll ? 'العمولات' : 'عمولاتي',
+            'rows' => $rows->values(),
+            'summary' => $summary,
+            'employees' => $seesAll ? \App\Models\Employee::with('user:id,name')->orderBy('id')->get()
+                ->map(fn ($e) => ['id' => $e->id, 'name' => $e->user?->name ?? ('موظف #'.$e->id)])->values() : [],
+            'filters' => ['from' => $from, 'to' => $to, 'employee_id' => $seesAll ? $employeeId : null],
+            'seesAll' => $seesAll,
+            'total' => round((float) $rows->sum('amount'), 3),
+        ]);
+    }
+
+    /**
      * منشئ التقارير التفاعلي (تجميع الخدمات حسب الوكيل/العميل)
      */
     public function builder()

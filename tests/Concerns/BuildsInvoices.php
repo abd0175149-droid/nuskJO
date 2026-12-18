@@ -45,7 +45,7 @@ trait BuildsInvoices
             'updated_at' => now(),
         ]);
 
-        return Invoice::findOrFail($id);
+        return Invoice::withTrashed()->findOrFail($id);
     }
 
     /** حصة عمولة مباشرة (لاختبار الاطلاع دون مسار الاعتماد) */
