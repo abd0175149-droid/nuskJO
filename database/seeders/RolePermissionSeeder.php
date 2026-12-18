@@ -34,8 +34,8 @@ class RolePermissionSeeder extends Seeder
             'services' => ['view', 'create', 'update', 'delete'],
             'disbursements' => ['view', 'create', 'approve', 'reject'],
             'receipts' => ['view', 'create', 'approve', 'reject'],
-            'invoices' => ['view', 'create', 'update', 'submit', 'approve', 'reject'],
-            'reports' => ['view', 'employee_profit', 'trip_date'],
+            'invoices' => ['view', 'view_all', 'create', 'update', 'submit', 'approve', 'reject'],
+            'reports' => ['view', 'employee_profit', 'trip_date', 'trip_date_all', 'commissions'],
             'whatsapp' => ['view', 'view_all', 'reply', 'assign', 'bot_toggle', 'settings', 'admin_chats', 'kill_switch', 'link_client', 'erase', 'media', 'quick_replies', 'export', 'auto_rules', 'block', 'channels', 'outbox'],
             'offers' => ['view', 'create', 'update', 'delete', 'view_cost'],
             'quotes' => ['view', 'price', 'export'],
@@ -90,6 +90,8 @@ class RolePermissionSeeder extends Seeder
             'block' => 'حظر',
             'channels' => 'إدارة أرقام', 'outbox' => 'طابور رسائل النظام في',
             'use' => 'رموز',
+            // اطلاع الموظف على فواتيره والعمولة (2026-12-18): المدير يرى الكل، والموظف فواتيره وعمولاته
+            'view_all' => 'عرض كل', 'trip_date_all' => 'عرض كل المسافرين في', 'commissions' => 'العمولات في',
         ];
 
         $allPermissions = [];
@@ -114,7 +116,7 @@ class RolePermissionSeeder extends Seeder
             'disbursements.view', 'disbursements.create',
             'receipts.view', 'receipts.create',
             'invoices.view', 'invoices.create', 'invoices.update', 'invoices.submit',
-            'reports.view', 'reports.trip_date',
+            'reports.view', 'reports.trip_date', 'reports.commissions',
             // الواتساب: الموظف يردّ ويسعّر ويُتمّ الحجز بعد تحويل البوت
             'whatsapp.view', 'whatsapp.reply', 'whatsapp.bot_toggle',
             'offers.view', 'quotes.view', 'quotes.price',

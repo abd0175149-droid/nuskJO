@@ -17,6 +17,8 @@ class Employee extends Model
         'bank_name', 'bank_account', 'bank_swift',
         'national_id', 'passport_number', 'account_id',
         'notes', 'is_active',
+        // نسبة العمولة المقترحة عند الاعتماد حين يكون الموظف بائع الفاتورة
+        'default_commission_percent',
     ];
 
     protected $casts = [
@@ -27,6 +29,7 @@ class Employee extends Model
         'other_allowance' => 'decimal:3',
         'overtime_hourly_rate' => 'decimal:3',
         'overtime_multiplier' => 'decimal:2',
+        'default_commission_percent' => 'decimal:2',
         'is_active' => 'boolean',
     ];
 

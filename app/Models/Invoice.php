@@ -25,6 +25,8 @@ class Invoice extends Model
         'modified_by', 'modified_at', 'original_values',
         // فاتورة العرض: العرض، ومقاعدها، ولقطة ما بيع (السطور وأسعارها وتكاليفها وقت البيع)
         'offer_id', 'offer_seats', 'offer_lines', 'quote_request_id',
+        // العمولة: نسبة واحدة من صافي الربح وقت الاعتماد، تُقسم حصصاً في invoice_commissions
+        'commission_percent', 'commission_base_profit_jod', 'commission_total_jod', 'commission_set_by', 'commission_set_at',
     ];
 
     protected $casts = [
@@ -49,6 +51,10 @@ class Invoice extends Model
         'original_values' => 'array',
         'offer_lines' => 'array',
         'offer_seats' => 'integer',
+        'commission_percent' => 'decimal:2',
+        'commission_base_profit_jod' => 'decimal:3',
+        'commission_total_jod' => 'decimal:3',
+        'commission_set_at' => 'datetime',
     ];
 
     public function client(): BelongsTo { return $this->belongsTo(Client::class); }
@@ -57,6 +63,8 @@ class Invoice extends Model
     // البائع الذي تُنسب إليه أرباح الفاتورة
     public function seller(): BelongsTo { return $this->belongsTo(Employee::class, 'sold_by'); }
     public function offer(): BelongsTo { return $this->belongsTo(Offer::class); }
+    // حصص العمولة (موظف أو أكثر، مجموعها 100% من مبلغ العمولة)
+    public function commissions(): HasMany { return $this->hasMany(InvoiceCommission::class)->orderBy('id'); }
 
     public function isOfferInvoice(): bool { return (bool) $this->offer_id; }
 
