@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\User;
+use App\Support\InvoiceVisibility;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -17,19 +19,24 @@ class ReportBuilderService
         return (float) config('accounting.sar_to_jod', 0.19);
     }
 
-    public static function dataset(): array
+    /** المشاهد null = كل الفواتير؛ وإلا فواتيره وحده (InvoiceVisibility) في الخدمات والمقام والصفوف */
+    public static function dataset(?User $viewer = null): array
     {
+        $scope = fn ($q) => $viewer ? InvoiceVisibility::constrain($q, $viewer, 'i') : null;
+
         // أنواع الخدمات التي ظهرت فعلاً في بنود الفواتير المعتمدة
         $services = DB::table('invoice_items as ii')
             ->join('invoices as i', 'i.id', '=', 'ii.invoice_id')
             ->join('services as sv', 'sv.id', '=', 'ii.service_id')
             ->where('i.status', 'approved')->where('ii.item_type', 'service')
+            ->tap($scope)
             ->distinct()->select('sv.id', 'sv.code', 'sv.name')->get();
 
         // إجمالي تكلفة بنود الخدمات لكل فاتورة (مقام التوزيع)
         $invCost = DB::table('invoice_items as ii')
             ->join('invoices as i', 'i.id', '=', 'ii.invoice_id')
             ->where('i.status', 'approved')->where('ii.item_type', 'service')
+            ->tap($scope)
             ->groupBy('ii.invoice_id')
             ->select('ii.invoice_id', DB::raw('SUM(ii.total_cost_jod) as cj'))
             ->pluck('cj', 'ii.invoice_id');
@@ -37,6 +44,7 @@ class ReportBuilderService
         $rows = DB::table('invoice_items as ii')
             ->join('invoices as i', 'i.id', '=', 'ii.invoice_id')
             ->where('i.status', 'approved')->where('ii.item_type', 'service')
+            ->tap($scope)
             ->orderBy('i.invoice_date')->orderBy('i.id')
             ->select(
                 'i.invoice_date as d', 'ii.invoice_id as iid', 'i.invoice_number as n',

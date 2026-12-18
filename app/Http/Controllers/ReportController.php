@@ -78,7 +78,9 @@ class ReportController extends Controller
         // ?: يعامل السلسلة الفارغة (?date=) كاليوم، لا كتاريخ فارغ
         $date = $request->date ?: now()->toDateString();
         $allDates = $request->boolean('all');              // عرض كل المسافرين بأي تاريخ
-        $employeeId = $request->employee_id ?: null;      // فلتر حسب منشئ الفاتورة (المستخدم)
+        // كل المسافرين لمن ينظّم الرحلات (reports.trip_date_all) أو يرى كل الفواتير؛ وغيره مسافرو فواتيره وحده بلا فلتر موظف
+        $seesAll = $this->seesAllTravelers();
+        $employeeId = $seesAll ? ($request->employee_id ?: null) : null;   // فلتر حسب منشئ الفاتورة (المستخدم)
         $remaining = $request->remaining ?: null;          // 'with' = عليه متبقٍ | 'without' = مسدّدة
 
         // فواتير تاريخ الرحلة (الصفوف المعروضة). من له صلاحية الصفحة يرى الكل ويفلتر حسب الموظف.
@@ -91,6 +93,7 @@ class ReportController extends Controller
                 fn ($q) => $q->whereDate('trip_date', $date)       // تاريخ محدد
             )
             ->when($employeeId, fn ($q, $eid) => $q->where('created_by', $eid))
+            ->when(!$seesAll, fn ($q) => $q->visibleTo(auth()->user()))
             ->orderByDesc('trip_date')
             ->orderBy('invoice_number')
             ->get();
@@ -119,8 +122,8 @@ class ReportController extends Controller
             $rows = $rows->filter(fn ($r) => $r['remaining'] <= 0.001)->values();
         }
 
-        // قائمة منشئي الفواتير (للفلترة حسب الموظف)
-        $creators = \App\Models\User::whereIn('id', function ($q) {
+        // قائمة منشئي الفواتير (للفلترة حسب الموظف): لمن يرى كل المسافرين وحده
+        $creators = !$seesAll ? collect() : \App\Models\User::whereIn('id', function ($q) {
                 $q->select('created_by')->from('invoices')->whereNotNull('created_by');
             })
             ->orderBy('name')
@@ -155,7 +158,7 @@ class ReportController extends Controller
         abort_unless(auth()->user()->can('reports.trip_date'), 403);
 
         $date = now()->toDateString();
-        $rows = \App\Services\TravelersReport::rowsForDate($date);
+        $rows = \App\Services\TravelersReport::rowsForDate($date, auth()->user());
 
         return response()->json([
             'date' => $date,
@@ -221,7 +224,7 @@ class ReportController extends Controller
 
         return Inertia::render('Reports/Builder', [
             'title' => 'منشئ التقارير',
-            'data' => \App\Services\ReportBuilderService::dataset(),
+            'data' => \App\Services\ReportBuilderService::dataset(auth()->user()),
         ]);
     }
 
@@ -258,12 +261,12 @@ class ReportController extends Controller
         $rectQuery = Receipt::with('client:id,name')->whereDate('receipt_date', $date);
         $invQuery = Invoice::with(['client:id,name'])->whereDate('invoice_date', $date);
 
-        // الموظف يرى الملخص الخاص به فقط
+        // الموظف يرى الملخص الخاص به فقط: السندات بمنشئها، والفواتير بقاعدة الاطلاع (أنشأها أو باعها أو له حصة)
         if (!$user->isAdmin()) {
             $disbQuery->where('created_by', $user->id);
             $rectQuery->where('created_by', $user->id);
-            $invQuery->where('created_by', $user->id);
         }
+        $invQuery->visibleTo($user);
 
         $disbursements = $disbQuery->get();
         $receipts = $rectQuery->get();
@@ -281,5 +284,11 @@ class ReportController extends Controller
                 'invoices_jod' => $invoices->where('status', 'approved')->sum('total_sell_jod'),
             ],
         ]);
+    }
+
+    /** كل المسافرين: منظّم الرحلات (reports.trip_date_all) أو من يرى كل الفواتير */
+    private function seesAllTravelers(): bool
+    {
+        return auth()->user()->can('reports.trip_date_all') || \App\Support\InvoiceVisibility::seesAll(auth()->user());
     }
 }

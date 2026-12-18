@@ -194,7 +194,7 @@ class OfferController extends Controller
                 'issues' => OfferPricing::issues($offer),
                 'sold' => array_map(fn ($m) => array_keys($m), OfferWriter::soldRefs($offer)),
                 'bot' => $this->botData($offer),
-                'sales' => $this->salesData($offer, $canCost),
+                'sales' => $this->salesData($offer, $canCost, $request->user()),
                 'closing' => $canCost ? $this->closingData($offer) : null,
                 // تبويب «📤 المشاركة» (E38): بطاقة الحالة بعلمها
                 'shareEnabled' => \App\Support\FeatureFlags::on('offer_story_card'),
@@ -294,7 +294,7 @@ class OfferController extends Controller
     }
 
     /** تبويب «الفواتير والمقاعد»: الفواتير المرتبطة، والمقاعد، والربح، وما ندين به لكل وكيل */
-    private function salesData(Offer $o, bool $canCost): array
+    private function salesData(Offer $o, bool $canCost, \App\Models\User $viewer): array
     {
         $invoices = Invoice::with(['client:id,name,code,phone', 'seller.user:id,name'])
             ->where('offer_id', $o->id)->orderByDesc('id')->get();
@@ -309,7 +309,9 @@ class OfferController extends Controller
                 'available' => $o->availableSeats(),
                 'label' => $o->availabilityLabel(),
             ],
-            'invoices' => $invoices->map(fn ($i) => [
+            // قائمة الفواتير: فواتير المشاهد وحده (InvoiceVisibility)؛ والمقاعد أعلاه من كل الفواتير
+            'invoices' => $invoices->when(!\App\Support\InvoiceVisibility::seesAll($viewer), fn ($c) => $c->whereIn('id',
+                Invoice::where('offer_id', $o->id)->visibleTo($viewer)->pluck('id')->all()))->map(fn ($i) => [
                 'id' => $i->id,
                 'number' => $i->invoice_number,
                 'client' => $i->client?->name,

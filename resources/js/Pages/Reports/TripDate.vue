@@ -15,7 +15,8 @@
             <span>📅 كل التواريخ</span>
           </label>
         </div>
-        <div>
+        <!-- فلتر الموظف لمن يرى كل المسافرين وحده؛ وغيره يرى مسافري فواتيره فالقائمة فارغة -->
+        <div v-if="employees.length">
           <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">الموظف (منشئ الفاتورة)</label>
           <select v-model="selectedEmployee" @change="load" class="px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm focus:ring-2 focus:ring-gold-500 focus:outline-none dark:text-white">
             <option value="">👥 كل الموظفين</option>

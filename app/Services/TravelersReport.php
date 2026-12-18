@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Invoice;
 use App\Models\Receipt;
+use App\Models\User;
+use App\Support\InvoiceVisibility;
 use Illuminate\Support\Collection;
 
 /**
@@ -54,12 +56,16 @@ class TravelersReport
     /**
      * صفوف المسافرين لتاريخ محدد — بنفس شكل بيانات صفحة "المسافرون بتاريخ".
      */
-    public static function rowsForDate(string $date): array
+    public static function rowsForDate(string $date, ?User $viewer = null): array
     {
+        // المشاهد null = الكل (المساعد الإداري OwnerReports)؛ وإلا مسافرو فواتيره وحده ما لم يرَ كل المسافرين.
+        // المتبقي (FIFO) يُحسب من كل فواتير العميل أياً كان بائعها
+        $scoped = $viewer && !$viewer->can('reports.trip_date_all') && !InvoiceVisibility::seesAll($viewer);
         $invoices = Invoice::query()
             ->with(['client:id,name,code,phone', 'items:id,invoice_id,agent_id,quantity', 'items.agent:id,name,code', 'creator:id,name'])
             ->where('status', 'approved')
             ->whereDate('trip_date', $date)
+            ->when($scoped, fn ($q) => $q->visibleTo($viewer))
             ->orderBy('invoice_number')
             ->get();
 
