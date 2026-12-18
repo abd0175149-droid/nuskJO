@@ -86,6 +86,9 @@ class Invoice extends Model
         return $this->items()->where('item_type', 'service');
     }
 
+    // ما يراه المستخدم من الفواتير (App\Support\InvoiceVisibility): لا نطاق عام، يُستدعى صراحةً في كل شاشة
+    public function scopeVisibleTo($query, User $user) { \App\Support\InvoiceVisibility::constrain($query, $user); return $query; }
+
     public function scopeDraft($query) { return $query->where('status', 'draft'); }
     public function scopePending($query) { return $query->where('status', 'pending'); }
     public function scopeApproved($query) { return $query->where('status', 'approved'); }
