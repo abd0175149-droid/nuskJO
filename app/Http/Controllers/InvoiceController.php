@@ -16,6 +16,7 @@ use App\Services\NumberingService;
 use App\Services\BalanceService;
 use App\Services\AccountingService;
 use App\Services\OfferPricing;
+use App\Support\InvoiceVisibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -32,8 +33,10 @@ class InvoiceController extends Controller
     {
         $invoices = Invoice::query()
             ->with(['client:id,name,code', 'creator:id,name', 'approver:id,name', 'offer:id,title,is_ready'])
-            ->when($request->search, fn ($q, $s) => $q->where('invoice_number', 'like', "%{$s}%")
-                ->orWhereHas('client', fn ($q2) => $q2->where('name', 'like', "%{$s}%")))
+            // الموظف يرى فواتيره وحده (InvoiceVisibility)؛ والبحث مجمّع كي لا يتجاوز فرعُ العميل هذا القيد ولا فلتر الحالة
+            ->visibleTo(auth()->user())
+            ->when($request->search, fn ($q, $s) => $q->where(fn ($w) => $w->where('invoice_number', 'like', "%{$s}%")
+                ->orWhereHas('client', fn ($q2) => $q2->where('name', 'like', "%{$s}%"))))
             ->when($request->status, fn ($q, $s) => $q->where('status', $s))
             ->when($request->offer, fn ($q, $o) => $q->where('offer_id', $o))
             ->orderByDesc('created_at')
@@ -75,6 +78,7 @@ class InvoiceController extends Controller
     {
         abort_unless(auth()->user()->can('invoices.view'), 403);
         abort_unless(\App\Support\FeatureFlags::on('invoice_whatsapp_send') || auth()->user()->isAdmin(), 404);
+        InvoiceVisibility::authorize($invoice, auth()->user());
 
         try {
             $pdf = \App\Services\Invoices\InvoicePdfService::render($invoice);
@@ -211,6 +215,7 @@ class InvoiceController extends Controller
     /** تفاصيل فاتورة للتعديل — ومعها بنية العرض إن كانت فاتورة عرض */
     public function details(Invoice $invoice)
     {
+        InvoiceVisibility::authorize($invoice, auth()->user());
         $invoice->load(['items.agent:id,name,code', 'client:id,name,code,phone']);
         $out = $invoice->toArray();
         // الفاتورة الناتجة عن طلب واتساب تشير إليه، فيُتتبَّع أثرها من المحادثة إلى المال
@@ -226,6 +231,7 @@ class InvoiceController extends Controller
 
     public function print(Invoice $invoice)
     {
+        InvoiceVisibility::authorize($invoice, auth()->user());
         $invoice->load(['client:id,name,code', 'items.agent:id,name,code', 'creator:id,name', 'approver:id,name', 'offer:id,title,trip_date,return_date,travel_mode,destination']);
 
         $template = \App\Models\Setting::where('key', 'print_template_financial')->first();
@@ -257,6 +263,9 @@ class InvoiceController extends Controller
         ]);
         $offer = Offer::findOrFail($data['offer_id']);
         $invoice = !empty($data['invoice_id']) ? Invoice::where('offer_id', $offer->id)->find($data['invoice_id']) : null;
+        if ($invoice) {
+            InvoiceVisibility::authorize($invoice, auth()->user());
+        }
 
         $b = OfferPricing::build($offer, $data['lines'] ?? [], $data['costs'] ?? [], (float) ($data['discount'] ?? 0),
             $invoice?->offer_lines['lines'] ?? [], (bool) ($data['refresh'] ?? false));
@@ -757,6 +766,8 @@ class InvoiceController extends Controller
 
     public function update(Request $request, Invoice $invoice)
     {
+        // تعديل فاتورة معلّقة لغيره يُرفض كفتحها: لا يُكشف وجودها
+        InvoiceVisibility::authorize($invoice, auth()->user());
         if ($invoice->status !== 'editing' && $invoice->status !== 'pending') {
             return back()->with('error', 'لا يمكن تعديل هذه الفاتورة');
         }

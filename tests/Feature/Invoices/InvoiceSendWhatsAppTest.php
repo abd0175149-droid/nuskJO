@@ -60,7 +60,7 @@ class InvoiceSendWhatsAppTest extends TestCase
         $n++;
         $id = DB::table('invoices')->insertGetId(['invoice_number' => "INV-2026-00{$n}", 'client_id' => $clientId ?? $this->client->id,
             'client_phone' => '0016505551234', 'exchange_rate_snapshot' => 0.189, 'invoice_date' => now()->toDateString(), 'trip_date' => now()->addMonth()->toDateString(),
-            'status' => $status, 'total_sell_jod' => 300, 'total_jod' => 300, 'created_by' => User::factory()->create()->id, 'created_at' => now(), 'updated_at' => now()]);
+            'status' => $status, 'total_sell_jod' => 300, 'total_jod' => 300, 'created_by' => $this->staff->id, 'created_at' => now(), 'updated_at' => now()]);
 
         return Invoice::findOrFail($id);
     }

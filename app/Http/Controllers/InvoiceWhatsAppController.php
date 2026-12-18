@@ -34,6 +34,7 @@ class InvoiceWhatsAppController extends Controller
     public function targets(Request $request, Invoice $invoice)
     {
         $this->authorizeSend($request->user());
+        \App\Support\InvoiceVisibility::authorize($invoice, $request->user());
         $rows = self::conversations($invoice, $request->user())->orderByDesc('last_message_at')->limit(10)->get();
         $targets = $rows->map(fn (WaConversation $c) => [
             'conversation_id' => $c->id,
@@ -57,6 +58,7 @@ class InvoiceWhatsAppController extends Controller
     {
         $user = $request->user();
         $this->authorizeSend($user);
+        \App\Support\InvoiceVisibility::authorize($invoice, $user);
 
         $key = SendKey::staff((string) $request->header('Idempotency-Key', ''));
         if ($key === null) {
