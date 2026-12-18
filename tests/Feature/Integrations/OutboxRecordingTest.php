@@ -64,7 +64,7 @@ class OutboxRecordingTest extends TestCase
         $this->endpoint(['name' => 'paused', 'is_active' => false]);
         $invoice = $this->pendingInvoice();
 
-        $this->actingAs(User::factory()->admin()->create())->post("/invoices/{$invoice->id}/approve")->assertSessionHas('success');
+        $this->actingAs(User::factory()->admin()->create())->post("/invoices/{$invoice->id}/approve", ['commission' => null])->assertSessionHas('success');
 
         $invoice->refresh();
         $key = "invoice_{$invoice->id}_approved_{$invoice->approved_at->getTimestamp()}";
@@ -122,7 +122,7 @@ class OutboxRecordingTest extends TestCase
         $this->endpoint();
         $invoice = $this->pendingInvoice();   // بلا شجرة حسابات: القيد يفشل فتتراجع المعاملة كلها
 
-        $this->actingAs(User::factory()->admin()->create())->post("/invoices/{$invoice->id}/approve")->assertSessionHas('error');
+        $this->actingAs(User::factory()->admin()->create())->post("/invoices/{$invoice->id}/approve", ['commission' => null])->assertSessionHas('error');
 
         $this->assertSame('pending', $invoice->fresh()->status);
         $this->assertSame(0, IntegrationOutboxRow::count());

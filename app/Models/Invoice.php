@@ -29,6 +29,12 @@ class Invoice extends Model
         'commission_percent', 'commission_base_profit_jod', 'commission_total_jod', 'commission_set_by', 'commission_set_at',
     ];
 
+    // أعمدة العمولة لا تُسلسل مع الفاتورة (القائمة والتفاصيل): تُعرض عبر InvoiceCommissionService::present
+    // فلا يرى الموظف مبلغ العمولة كاملاً ولا حصص زملائه
+    protected $hidden = [
+        'commission_percent', 'commission_base_profit_jod', 'commission_total_jod', 'commission_set_by', 'commission_set_at',
+    ];
+
     protected $casts = [
         'exchange_rate_snapshot' => 'decimal:6',
         'subtotal_sar' => 'decimal:2',

@@ -16,6 +16,7 @@ use App\Services\NumberingService;
 use App\Services\BalanceService;
 use App\Services\AccountingService;
 use App\Services\OfferPricing;
+use App\Services\InvoiceCommissionService;
 use App\Support\InvoiceVisibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -218,6 +219,11 @@ class InvoiceController extends Controller
         InvoiceVisibility::authorize($invoice, auth()->user());
         $invoice->load(['items.agent:id,name,code', 'client:id,name,code,phone']);
         $out = $invoice->toArray();
+        // العمولة: كلها لمن يرى كل الفواتير، وحصة المشاهد وحده لغيره؛ والتعبئة المسبقة لمن يعتمد
+        $out['commission'] = InvoiceCommissionService::present($invoice, auth()->user());
+        if (auth()->user()->can('invoices.approve')) {
+            $out['commission_prefill'] = InvoiceCommissionService::prefill($invoice);
+        }
         // الفاتورة الناتجة عن طلب واتساب تشير إليه، فيُتتبَّع أثرها من المحادثة إلى المال
         $out['quote_request_number'] = $invoice->quote_request_id
             ? \App\Models\QuoteRequest::whereKey($invoice->quote_request_id)->value('request_number')
@@ -625,7 +631,7 @@ class InvoiceController extends Controller
         return redirect()->back()->with('success', 'تم إنشاء الفاتورة بنجاح');
     }
 
-    public function approve(Invoice $invoice)
+    public function approve(Request $request, Invoice $invoice)
     {
         abort_unless(auth()->user()->can('invoices.approve'), 403);
 
@@ -641,10 +647,23 @@ class InvoiceController extends Controller
             return back()->with('error', 'لا يعتمد المنشئ مستنده إلا المدير');
         }
 
+        // العمولة تُحدَّد في نافذة الاعتماد (نسبة من صافي الربح تُقسم حصصاً، أو null بلا عمولة).
+        // طلب بلا المفتاح من صفحة قديمة يُرفض، فلا تُعتمد فاتورة بلا عمولة دون قصد
+        if (!$request->has('commission')) {
+            return back()->with('error', 'الصفحة قديمة: حدّثها ثم اعتمد الفاتورة من جديد');
+        }
         try {
-            DB::transaction(function () use ($invoice) {
+            $commission = InvoiceCommissionService::validate($request->input('commission'), $invoice);
+        } catch (\InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        try {
+            DB::transaction(function () use ($invoice, $commission) {
                 // أول كتابة: انتقال ذري من pending، فلا تتكرر حركات الذمم ولا القيد مع نقرة مزدوجة
                 $invoice->approve(auth()->user());
+                // العمولة لقطة من صافي الربح وقت الاعتماد، في المعاملة نفسها: تتراجع مع الاعتماد إن فشل القيد
+                InvoiceCommissionService::apply($invoice, $commission, auth()->user());
 
                 $invoice->load('items');
                 $rate = self::rate();

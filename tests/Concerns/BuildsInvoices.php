@@ -33,7 +33,7 @@ trait BuildsInvoices
         }
         $id = DB::table('invoices')->insertGetId($attrs + [
             'invoice_number' => 'INV-T-'.uniqid(),
-            'client_id' => Client::factory()->create()->id,
+            'client_id' => Client::factory()->create(['is_active' => true])->id,
             'exchange_rate_snapshot' => 0.19,
             'invoice_date' => '2026-12-10',
             'trip_date' => '2026-12-20',

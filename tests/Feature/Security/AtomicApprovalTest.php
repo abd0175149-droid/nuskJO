@@ -114,7 +114,7 @@ class AtomicApprovalTest extends TestCase
         $invoice = $this->invoice();
         $this->creator->forceFill(['role_id' => User::factory()->withPermissions(['invoices.approve'], 'approver')->create()->role_id])->save();
 
-        $this->actingAs($this->creator->fresh())->post("/invoices/{$invoice->id}/approve")
+        $this->actingAs($this->creator->fresh())->post("/invoices/{$invoice->id}/approve", ['commission' => null])
             ->assertSessionHas('error', 'لا يعتمد المنشئ مستنده إلا المدير');
         $this->assertSame('pending', $invoice->fresh()->status);
 
@@ -130,7 +130,7 @@ class AtomicApprovalTest extends TestCase
         $admin = User::factory()->admin()->create();
         $invoice = $this->invoice('approved');
 
-        $this->actingAs($admin)->post("/invoices/{$invoice->id}/approve")->assertSessionHas('error');
+        $this->actingAs($admin)->post("/invoices/{$invoice->id}/approve", ['commission' => null])->assertSessionHas('error');
         $this->assertSame(0, DB::table('notifications')->where('title', 'like', '%فشل%')->count());
     }
 

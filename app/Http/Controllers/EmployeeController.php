@@ -81,6 +81,8 @@ class EmployeeController extends Controller
             'housing_allowance' => 'required|numeric|min:0',
             'transport_allowance' => 'required|numeric|min:0',
             'other_allowance' => 'required|numeric|min:0',
+            // نسبة العمولة المقترحة عند اعتماد فاتورة هو بائعها (من صافي الربح)
+            'default_commission_percent' => 'nullable|numeric|min:0|max:100',
             
             'overtime_calc_method' => 'required|in:fixed,multiplier',
             'overtime_hourly_rate' => 'required_if:overtime_calc_method,fixed|numeric|min:0',
@@ -188,6 +190,8 @@ class EmployeeController extends Controller
             'housing_allowance' => 'required|numeric|min:0',
             'transport_allowance' => 'required|numeric|min:0',
             'other_allowance' => 'required|numeric|min:0',
+            // نسبة العمولة المقترحة عند اعتماد فاتورة هو بائعها (من صافي الربح)
+            'default_commission_percent' => 'nullable|numeric|min:0|max:100',
             
             'overtime_calc_method' => 'required|in:fixed,multiplier',
             'overtime_hourly_rate' => 'required_if:overtime_calc_method,fixed|numeric|min:0',
