@@ -117,6 +117,11 @@
                                 <label class="block text-sm font-medium text-gray-700 mb-1">بدلات أخرى *</label>
                                 <input v-model.number="form.other_allowance" type="number" step="0.001" min="0" required class="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:ring-2 focus:ring-gold-500 focus:outline-none"/>
                             </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">نسبة العمولة الافتراضية %</label>
+                                <input v-model="form.default_commission_percent" type="number" step="0.01" min="0" max="100" placeholder="اختياري" class="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:ring-2 focus:ring-gold-500 focus:outline-none"/>
+                                <p class="mt-1 text-xs text-gray-500">تُقترح عند اعتماد فاتورة هو بائعها (من صافي الربح)</p>
+                            </div>
                         </div>
 
                         <div class="p-4 border rounded-xl bg-gray-50 dark:bg-gray-800">
@@ -223,6 +228,7 @@ const form = useForm({
     housing_allowance: props.employee.housing_allowance,
     transport_allowance: props.employee.transport_allowance,
     other_allowance: props.employee.other_allowance,
+    default_commission_percent: props.employee.default_commission_percent ?? null,
     
     overtime_calc_method: props.employee.overtime_calc_method,
     overtime_hourly_rate: props.employee.overtime_hourly_rate,

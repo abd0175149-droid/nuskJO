@@ -195,6 +195,17 @@
                     <div><span class="text-gray-400">التكلفة JOD:</span><p class="font-bold font-mono" dir="ltr">{{ Number(viewTarget.total_cost_jod||0).toFixed(3) }}</p></div>
                     <div><span class="text-gray-400">البيع JOD:</span><p class="font-bold font-mono text-blue-600" dir="ltr">{{ Number(viewTarget.total_sell_jod||viewTarget.total_jod||0).toFixed(3) }}</p></div>
                     <div><span class="text-gray-400">الربح JOD:</span><p class="font-bold font-mono" :class="Number(viewTarget.profit_jod)>=0?'text-green-600':'text-red-600'" dir="ltr">{{ Number(viewTarget.profit_jod||0).toFixed(3) }}</p></div>
+                    <div v-if="viewDetails?.commission" class="col-span-2 md:col-span-3 rounded-xl px-3 py-2 bg-gold-50 dark:bg-gold-900/20" data-test="invoice-commission">
+                        <span class="text-gray-400">العمولة:</span>
+                        <p v-if="viewDetails.commission.total !== null">
+                            {{ viewDetails.commission.percent }}% من صافي الربح = <bdi dir="ltr" class="font-mono font-bold">{{ Number(viewDetails.commission.total).toFixed(3) }} JOD</bdi>
+                        </p>
+                        <p v-for="s in viewDetails.commission.shares" :key="s.employee_id">
+                            <template v-if="viewDetails.commission.total !== null">{{ s.name }}: {{ s.share }}% = </template>
+                            <template v-else>عمولتك: {{ s.share }}% من عمولة {{ viewDetails.commission.percent }}% = </template>
+                            <bdi dir="ltr" class="font-mono font-bold">{{ Number(s.amount).toFixed(3) }} JOD</bdi>
+                        </p>
+                    </div>
                     <div v-if="viewDetails?.quote_request_number"><span class="text-gray-400">من طلب واتساب:</span><p><span class="inline-block px-2 py-0.5 rounded-full text-xs font-mono bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">{{ viewDetails.quote_request_number }}</span></p></div>
                 </div>
                 <!-- Items -->
@@ -211,6 +222,7 @@
         </div>
 
         <InvoiceWhatsAppDialog :open="!!waInvoice" :invoice="waInvoice || {}" @close="waInvoice = null"/>
+        <ApproveCommissionDialog :open="!!approveTarget" :invoice="approveTarget" :employees="employees" @close="approveTarget = null" @approve="onApprove"/>
     </AppLayout>
 </template>
 
@@ -230,6 +242,7 @@ const { isHighlighted } = useHighlight();
 import SearchableSelect from '@/Components/SearchableSelect.vue';
 import OfferInvoiceForm from '@/Components/Invoices/OfferInvoiceForm.vue';
 import InvoiceWhatsAppDialog from '@/Components/Invoices/InvoiceWhatsAppDialog.vue';
+import ApproveCommissionDialog from '@/Components/Invoices/ApproveCommissionDialog.vue';
 import { onMounted } from 'vue';
 
 const props = defineProps({ invoices: Object, filters: Object, agents: Array, clients: Array, services: Array, employees: { type: Array, default: () => [] }, currentEmployeeId: { type: [Number, String], default: null }, exchangeRate: Number,
@@ -419,8 +432,13 @@ const viewInv = async (inv) => {
 // فاتورة عرض معلّقة ببنود بلا وكيل أو تكلفة: لا تُعتمد قبل إكمالها
 const costsMissing = (inv) => (inv.offer_id && ['pending', 'editing'].includes(inv.status) ? Number(inv.offer_lines?.missing || 0) : 0);
 // تأكيد موحّد (E16.9): حماية من النقرة الخاطئة فقط، والصلاحية والاعتماد الذري في الخادم
-const approveInv = async (inv) => {
-    if (await confirm({ title: 'اعتماد الفاتورة', message: `اعتماد الفاتورة ${inv.invoice_number} وتحديث الأرصدة؟`, confirmLabel: '✅ اعتماد', danger: true })) post('/invoices/'+inv.id+'/approve',{},inv.id);
+// الاعتماد بنافذة العمولة (2026-12-18): نسبة من صافي الربح تُقسم حصصاً، أو «بلا عمولة»؛ والخادم يعيد الحساب
+const approveTarget = ref(null);
+const approveInv = (inv) => { approveTarget.value = inv; };
+const onApprove = (commission) => {
+    const inv = approveTarget.value;
+    approveTarget.value = null;
+    if (inv) post('/invoices/'+inv.id+'/approve', { commission }, inv.id);
 };
 const rejectInv = async (inv) => {
     const r = await prompt({ title: `رفض الفاتورة ${inv.invoice_number}`, label: 'سبب الرفض', maxLength: 500, confirmLabel: 'رفض', danger: true });
