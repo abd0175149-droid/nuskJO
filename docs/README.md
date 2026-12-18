@@ -42,6 +42,8 @@
 - [integrations/webhooks.md](integrations/webhooks.md) — الأحداث الصادرة للتكاملات (E40).
 - [integrations/mcp.md](integrations/mcp.md) — خادم MCP للقراءة (E40).
 - [security/DATA-MINIMIZATION.md](security/DATA-MINIMIZATION.md) — تقليل البيانات في كل مخرج.
+- [superpowers/specs/2026-12-18-invoice-visibility-commissions-design.md](superpowers/specs/2026-12-18-invoice-visibility-commissions-design.md) — تصميم اطلاع الموظف على فواتيره وعمولة الفاتورة (قرارات المالك 2026-12-18).
+- [superpowers/plans/2026-12-18-invoice-visibility-commissions.md](superpowers/plans/2026-12-18-invoice-visibility-commissions.md) — خطة تنفيذ التصميم نفسه.
 - [../SECURITY.md](../SECURITY.md) — سياسة الإبلاغ عن الثغرات، و`public/.well-known/security.txt`.
 - [../CHANGELOG.md](../CHANGELOG.md) — التغييرات وملاحظات الترقية والتراجع.
 
