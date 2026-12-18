@@ -104,7 +104,8 @@ trait HasApproval
 
         // حفظ القيم الأصلية كـ JSON إذا كان العمود موجوداً
         if (Schema::hasColumn($this->getTable(), 'original_values')) {
-            $extra['original_values'] = json_encode($this->getOriginal());
+            // getOriginal() يتجاهل $hidden: أسقط المخفي (كأرقام العمولة) كي لا يظهر في original_values المُسلسَل
+            $extra['original_values'] = json_encode(array_diff_key($this->getOriginal(), array_flip($this->getHidden())));
         }
 
         $this->transitionOrFail('approved', 'editing', $extra);

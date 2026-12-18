@@ -156,6 +156,8 @@ class EmployeeController extends Controller
 
     public function edit(Employee $employee)
     {
+        // لا نتكل على perm: وحده (وضع log لا يمنع): user_id ونسبة العمولة تبني عليهما الرؤية والعمولة
+        abort_unless(auth()->user()->can('employees.update'), 403);
         $employee->load(['user']);
         
         $users = User::where(function($q) use ($employee) {
@@ -176,6 +178,7 @@ class EmployeeController extends Controller
 
     public function update(Request $request, Employee $employee)
     {
+        abort_unless(auth()->user()->can('employees.update'), 403);
         $validated = $request->validate([
             'user_id' => 'required|exists:users,id|unique:employees,user_id,' . $employee->id,
             'department_id' => 'nullable|exists:departments,id',

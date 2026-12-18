@@ -134,6 +134,40 @@ class ApproveWithCommissionTest extends TestCase
         $this->assertSame(10, (int) $asAdmin->json('commission_prefill.percent'));
     }
 
+    public function test_edit_snapshot_does_not_leak_commission_to_creator_without_share(): void
+    {
+        $creator = User::factory()->withPermissions(['invoices.view', 'invoices.create'])->create();
+        $invoice = $this->rawInvoice(['created_by' => $creator->id, 'sold_by' => $this->sellerEmp->id, 'status' => 'pending']);
+        $this->approve($invoice, ['commission' => ['percent' => 10, 'shares' => [['employee_id' => $this->sellerEmp->id, 'share' => 100]]]])->assertSessionHas('success');
+        $this->actingAs($this->admin)->post("/invoices/{$invoice->id}/start-edit")->assertSessionHas('success');
+
+        $original = $this->actingAs($creator)->getJson("/api/invoices/{$invoice->id}/details")->assertOk()->json('original_values');
+
+        $this->assertArrayHasKey('profit_jod', $original);
+        foreach (['commission_percent', 'commission_base_profit_jod', 'commission_total_jod', 'commission_set_by', 'commission_set_at'] as $col) {
+            $this->assertArrayNotHasKey($col, $original);
+        }
+    }
+
+    public function test_employee_update_requires_permission_even_in_log_mode(): void
+    {
+        config(['authz.mode' => 'log']);
+        $payload = [
+            'user_id' => $this->seller->id, 'hire_date' => '2024-01-01', 'contract_type' => 'full_time',
+            'country' => 'JO', 'currency' => 'JOD', 'basic_salary' => 0, 'housing_allowance' => 0,
+            'transport_allowance' => 0, 'other_allowance' => 0, 'default_commission_percent' => 100,
+            'overtime_calc_method' => 'fixed', 'overtime_hourly_rate' => 0,
+        ];
+
+        $this->actingAs($this->seller)->get("/employees/{$this->sellerEmp->id}/edit")->assertForbidden();
+        $this->actingAs($this->seller)->put("/employees/{$this->sellerEmp->id}", $payload)->assertForbidden();
+        $this->assertEquals(10, $this->sellerEmp->fresh()->default_commission_percent);
+
+        // الحمولة نفسها صالحة لمن يملك الصلاحية
+        $this->actingAs($this->admin)->put("/employees/{$this->sellerEmp->id}", $payload)->assertSessionHasNoErrors();
+        $this->assertEquals(100, $this->sellerEmp->fresh()->default_commission_percent);
+    }
+
     public function test_employee_default_commission_percent_validated(): void
     {
         $this->actingAs($this->admin)->post('/employees', ['default_commission_percent' => 150])
