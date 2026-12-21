@@ -100,10 +100,11 @@
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">العميل *</label>
                             <SearchableSelect v-model="pos.client_id" :options="clientOptions" placeholder="اختر العميل" search-placeholder="ابحث عن عميل..." @change="onClientSelect" />
+                            <p class="text-xs mt-1" :class="phoneLookup.found ? 'text-green-600' : 'text-gray-400'" data-test="client-phone-hint">{{ phoneLookup.msg || 'عميل زميل؟ اكتب رقم هاتفه كاملاً في «هاتف العميل»' }}</p>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">هاتف العميل</label>
-                            <input v-model="pos.client_phone" type="text" dir="ltr" placeholder="07XXXXXXXX" class="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm"/>
+                            <input v-model="pos.client_phone" type="text" dir="ltr" placeholder="07XXXXXXXX" @blur="lookupClientByPhone" data-test="client-phone" class="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm"/>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">تاريخ السفر <span class="text-red-500">*</span></label>
@@ -272,7 +273,10 @@ const pos = reactive({
 
 // خيارات القوائم
 const agentOptions = computed(() => props.agents.map(a => ({ value: a.id, label: `${a.name} (${a.code})` })));
-const clientOptions = computed(() => props.clients.map(c => ({ value: c.id, label: `${c.name} (${c.code})` })));
+// عملاء الموظف، ومعهم عميل زميل وُجد برقمه الكامل (api/clients/by-phone)
+const extraClients = ref([]);
+const allClients = computed(() => [...props.clients, ...extraClients.value.filter(x => !props.clients.some(c => c.id === x.id))]);
+const clientOptions = computed(() => allClients.value.map(c => ({ value: c.id, label: `${c.name} (${c.code})` })));
 const serviceOptions = computed(() => props.services.map(s => ({ value: s.id, label: s.name })));
 const employeeOptions = computed(() => props.employees.map(e => ({ value: e.id, label: e.name })));
 const employeeName = (id) => props.employees.find(e => e.id == id)?.name || '—';
@@ -309,8 +313,31 @@ onMounted(() => {
 });
 
 const onClientSelect = () => {
-    const client = props.clients.find(c => c.id == pos.client_id);
+    const client = allClients.value.find(c => c.id == pos.client_id);
     if (client && client.phone) pos.client_phone = client.phone;
+    phoneLookup.msg = '';
+};
+
+// الرقم الكامل يجد العميل القائم ولو كان لزميل، فلا يُنشأ عميل مكرر. المطابقة تامة على الخادم.
+const phoneLookup = reactive({ msg: '', found: false });
+const lookupClientByPhone = async () => {
+    const digits = (pos.client_phone || '').replace(/\D/g, '');
+    if (digits.length < 9 || (pos.client_id && allClients.value.find(c => c.id == pos.client_id)?.phone?.replace(/\D/g, '').endsWith(digits.slice(-9)))) return;
+    try {
+        const res = await fetch('/api/clients/by-phone?phone=' + encodeURIComponent(pos.client_phone), { headers: { Accept: 'application/json' } });
+        if (!res.ok) {
+            phoneLookup.found = false;
+            phoneLookup.msg = res.status === 404 ? 'لا عميل بهذا الرقم: اختر من القائمة أو أضفه من «العملاء»' : '';
+            return;
+        }
+        const c = await res.json();
+        if (!allClients.value.some(x => x.id === c.id)) extraClients.value.push(c);
+        pos.client_id = c.id;
+        phoneLookup.found = true;
+        phoneLookup.msg = `عميل موجود: ${c.name} (${c.code})`;
+    } catch (e) {
+        phoneLookup.msg = '';
+    }
 };
 
 const openPOS = async (inv = null) => {

@@ -126,6 +126,8 @@ Route::middleware(['auth', 'auth.session', 'active', 'mfa', 'authz.fence'])->gro
     Route::get('reports/trip-date', [\App\Http\Controllers\ReportController::class, 'tripDate'])->name('reports.trip-date')->middleware('perm:reports.trip_date');
     Route::get('api/travelers-today', [\App\Http\Controllers\ReportController::class, 'travelersToday'])->middleware('perm:reports.trip_date');
     Route::get('reports/employee-profit', [\App\Http\Controllers\ReportController::class, 'employeeProfit'])->name('reports.employee-profit')->middleware('perm:reports.employee_profit');
+    // عميل زميل برقمه الكامل عند إصدار فاتورة (2026-12-21): مطابقة تامة، ومحدود المعدل ضد التعداد
+    Route::get('api/clients/by-phone', [\App\Http\Controllers\InvoiceController::class, 'clientByPhone'])->middleware(['perm:invoices.create', 'throttle:30,1']);
     Route::get('reports/commissions', [\App\Http\Controllers\ReportController::class, 'commissions'])->name('reports.commissions')->middleware('perm:reports.commissions');
     Route::get('reports/agents-balances', [\App\Http\Controllers\ReportController::class, 'agentsBalances'])->name('reports.agents-balances')->middleware('perm:reports.view');
     Route::get('reports/clients-balances', [\App\Http\Controllers\ReportController::class, 'clientsBalances'])->name('reports.clients-balances')->middleware('perm:reports.view');

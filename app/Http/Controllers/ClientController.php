@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\RecordVisibility;
 use App\Models\Client;
 use App\Models\LedgerEntry;
 use Illuminate\Http\Request;
@@ -13,9 +14,11 @@ class ClientController extends Controller
     {
         $clients = Client::query()
             ->with('account:id,balance')
-            ->when($request->search, fn ($q, $s) => $q->where('name', 'like', "%{$s}%")
+            ->visibleTo(auth()->user())
+            // البحث مجمّع: orWhere بلا تجميع كان يتجاوز قيد الاطلاع والحالة
+            ->when($request->search, fn ($q, $s) => $q->where(fn ($w) => $w->where('name', 'like', "%{$s}%")
                 ->orWhere('code', 'like', "%{$s}%")
-                ->orWhere('phone', 'like', "%{$s}%"))
+                ->orWhere('phone', 'like', "%{$s}%")))
             ->when($request->status !== null, fn ($q) => $q->where('is_active', $request->boolean('status')))
             ->when($request->filled('employee_id'), function ($q) use ($request) {
                 // 'none' = العملاء غير المُسندين لأي موظف
@@ -40,6 +43,7 @@ class ClientController extends Controller
 
     public function show(Request $request, Client $client)
     {
+        RecordVisibility::authorize($client, auth()->user());
         $from = $request->from ?? now()->startOfMonth()->toDateString();
         $to = $request->to ?? now()->toDateString();
 
@@ -171,6 +175,9 @@ class ClientController extends Controller
 
     public function update(Request $request, Client $client)
     {
+        RecordVisibility::authorize($client, auth()->user());
+        // في الكود لا بوسيط perm: وحده (وضع log لا يمنع): وإلا جعل الموظف نفسه مسؤولاً عن عميل زميله
+        abort_unless(auth()->user()->can('clients.update'), 403);
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'phone' => 'nullable|string|max:20',
@@ -195,6 +202,8 @@ class ClientController extends Controller
 
     public function destroy(Client $client)
     {
+        RecordVisibility::authorize($client, auth()->user());
+        abort_unless(auth()->user()->can('clients.delete'), 403);
         // منع حذف عميل لديه أي عمليات مسجلة
         $hasLedger = LedgerEntry::where('entity_type', 'client')
             ->where('entity_id', $client->id)->exists();
@@ -215,6 +224,7 @@ class ClientController extends Controller
 
     public function printStatement(Request $request, Client $client)
     {
+        RecordVisibility::authorize($client, auth()->user());
         if (!$client->account_id) {
             return back()->with('error', 'العميل غير مربوط بحساب مالي');
         }
