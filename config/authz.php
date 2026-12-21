@@ -16,7 +16,8 @@ return [
         'admin',
         'users.view', 'users.create', 'users.update', 'users.delete', 'roles.manage',
         'settings.update',
-        'accounting.close',
+        // 2026-12-21: كشف أي عميل كان يُفتح برقم حسابه في الرابط؛ المبيعات لا تستعمل المحاسبة إلا عبر طباعة كشف عميلها
+        'accounting.view', 'accounting.manage', 'accounting.close',
         'invoices.approve', 'invoices.reject',
         'receipts.approve', 'receipts.reject',
         'disbursements.approve', 'disbursements.reject',

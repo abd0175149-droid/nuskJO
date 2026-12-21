@@ -121,4 +121,40 @@ class OwnClientsTest extends TestCase
         $this->assertSame($this->theirs->id, Invoice::sole()->client_id);
         $this->assertContains($this->theirs->id, Client::visibleTo($this->me)->pluck('id')->all());
     }
+
+    public function test_client_statement_prints_directly_and_accounting_pages_stay_closed_in_log_mode(): void
+    {
+        config(['authz.mode' => 'log']);
+        $this->seed(\Database\Seeders\ChartOfAccountsSeeder::class);
+        $mine = $this->rawClient(['created_by' => $this->me->id, 'name' => 'بكشف']);
+        $theirs = $this->rawClient(['created_by' => $this->colleague->id, 'name' => 'كشف الزميل']);
+        $this->assertNotNull($mine->fresh()->account_id);
+
+        $this->actingAs($this->me)->get("/clients/{$mine->id}/print-statement")->assertOk();
+        $this->actingAs($this->me)->get('/accounting/accounts/'.$theirs->fresh()->account_id.'/print')->assertForbidden();
+        $this->actingAs($this->me)->get('/accounting/accounts/'.$theirs->fresh()->account_id.'/details')->assertForbidden();
+        $this->actingAs($this->me)->get('/accounting/chart-of-accounts')->assertForbidden();
+    }
+
+    public function test_creating_a_client_with_a_colleagues_client_phone_is_refused(): void
+    {
+        $before = Client::count();
+        $this->actingAs($this->me)->post('/clients', ['name' => 'مكرر', 'country' => 'JO', 'phone' => '+962792222222'])
+            ->assertSessionHasErrors('phone');
+        $this->assertSame($before, Client::count());
+
+        // رقم عميل يراه الموظف (فرد من العائلة نفسها) مسموح، والمدير يرى الكل فلا يُمنع
+        $this->actingAs($this->me)->post('/clients', ['name' => 'أخو عميلي', 'country' => 'JO', 'phone' => '0791111111'])
+            ->assertSessionHasNoErrors();
+        $this->actingAs(User::factory()->admin()->create())->post('/clients', ['name' => 'قريب', 'country' => 'JO', 'phone' => '0792222222'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame($before + 2, Client::count());
+    }
+
+    public function test_changing_a_client_phone_to_a_colleagues_client_phone_is_refused(): void
+    {
+        $this->actingAs($this->me)->put("/clients/{$this->mine->id}", ['name' => 'عميلي', 'country' => 'JO', 'phone' => '0792222222'])
+            ->assertSessionHasErrors('phone');
+        $this->assertSame('0791111111', $this->mine->fresh()->phone);
+    }
 }

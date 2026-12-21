@@ -233,6 +233,7 @@ import { router } from '@inertiajs/vue3';
 import AppLayout from '@/Components/Layout/SmartLayout.vue';
 import AuditTrail from '@/Components/AuditTrail.vue';
 import { usePermissions } from '@/composables/usePermissions';
+import { useClientPhoneLookup } from '@/composables/useClientPhoneLookup';
 import { useHighlight } from '@/composables/useHighlight';
 const { can } = usePermissions();
 import { useRowActions } from '@/composables/useRowActions';
@@ -318,27 +319,7 @@ const onClientSelect = () => {
     phoneLookup.msg = '';
 };
 
-// الرقم الكامل يجد العميل القائم ولو كان لزميل، فلا يُنشأ عميل مكرر. المطابقة تامة على الخادم.
-const phoneLookup = reactive({ msg: '', found: false });
-const lookupClientByPhone = async () => {
-    const digits = (pos.client_phone || '').replace(/\D/g, '');
-    if (digits.length < 9 || (pos.client_id && allClients.value.find(c => c.id == pos.client_id)?.phone?.replace(/\D/g, '').endsWith(digits.slice(-9)))) return;
-    try {
-        const res = await fetch('/api/clients/by-phone?phone=' + encodeURIComponent(pos.client_phone), { headers: { Accept: 'application/json' } });
-        if (!res.ok) {
-            phoneLookup.found = false;
-            phoneLookup.msg = res.status === 404 ? 'لا عميل بهذا الرقم: اختر من القائمة أو أضفه من «العملاء»' : '';
-            return;
-        }
-        const c = await res.json();
-        if (!allClients.value.some(x => x.id === c.id)) extraClients.value.push(c);
-        pos.client_id = c.id;
-        phoneLookup.found = true;
-        phoneLookup.msg = `عميل موجود: ${c.name} (${c.code})`;
-    } catch (e) {
-        phoneLookup.msg = '';
-    }
-};
+const { phoneLookup, lookupClientByPhone } = useClientPhoneLookup(pos, allClients, extraClients, editingInvoiceId);
 
 const openPOS = async (inv = null) => {
     if (inv && inv.id && inv.offer_id) {

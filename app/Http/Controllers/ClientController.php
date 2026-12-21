@@ -157,6 +157,7 @@ class ClientController extends Controller
             'employee_id' => 'nullable|exists:employees,id',
         ]);
 
+        $this->refuseColleaguePhone($validated['phone'] ?? null);
         $validated['code'] = Client::nextCode();
 
         $validated['currency'] = $validated['country'] === 'JO' ? 'JOD' : 'SAR';
@@ -193,6 +194,9 @@ class ClientController extends Controller
             'employee_id' => 'nullable|exists:employees,id',
         ]);
 
+        if (Client::normalizePhone($validated['phone'] ?? '') !== Client::normalizePhone($client->phone ?? '')) {
+            $this->refuseColleaguePhone($validated['phone'] ?? null, $client);
+        }
         $validated['currency'] = $validated['country'] === 'JO' ? 'JOD' : 'SAR';
         $client->update($validated);
 
@@ -228,11 +232,29 @@ class ClientController extends Controller
         if (!$client->account_id) {
             return back()->with('error', 'العميل غير مربوط بحساب مالي');
         }
-        
-        return redirect()->route('accounting.accounts.print', [
-            'account' => $client->account_id,
-            'from' => $request->from,
-            'to' => $request->to
+
+        // يُطبع هنا لا بتحويل إلى صفحة المحاسبة: تلك تتطلب accounting.view، ورقم الحساب في الرابط كان يفتح كشف أي عميل
+        return app(AccountingController::class)->printAccountDetails($request, \App\Models\Account::findOrFail($client->account_id));
+    }
+
+    /**
+     * عميل جديد (أو رقم معدَّل) برقم عميل قائم لا يراه الموظف يُرفض: كان سيُنشئ نسخة مكررة لعميل الزميل
+     * تقسم ذممه وكشفه. رقم عميل يراه (فرد من العائلة نفسها) مسموح، ومن يرى كل العملاء لا يُمنع.
+     */
+    private function refuseColleaguePhone(?string $phone, ?Client $self = null): void
+    {
+        $n = Client::normalizePhone($phone ?? '');
+        if (strlen($n) < 9 || RecordVisibility::seesAll(auth()->user(), 'clients')) {
+            return;
+        }
+        $same = Client::where('phone', 'like', '%'.substr($n, -9))->get()
+            ->filter(fn ($c) => Client::normalizePhone($c->phone) === $n && $c->id !== $self?->id);
+        if ($same->isEmpty() || Client::whereKey($same->pluck('id'))->visibleTo(auth()->user())->exists()) {
+            return;
+        }
+
+        throw \Illuminate\Validation\ValidationException::withMessages([
+            'phone' => "هذا الرقم لعميل قائم عند زميل ({$same->first()->code}). لإصدار فاتورة له اختره في الفاتورة بكتابة رقمه كاملاً.",
         ]);
     }
 }
