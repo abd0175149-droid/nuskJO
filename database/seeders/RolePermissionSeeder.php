@@ -30,10 +30,10 @@ class RolePermissionSeeder extends Seeder
         // تعريف الصلاحيات لكل وحدة
         $modules = [
             'agents' => ['view', 'create', 'update', 'delete'],
-            'clients' => ['view', 'create', 'update', 'delete'],
+            'clients' => ['view', 'view_all', 'create', 'update', 'delete'],
             'services' => ['view', 'create', 'update', 'delete'],
-            'disbursements' => ['view', 'create', 'approve', 'reject'],
-            'receipts' => ['view', 'create', 'approve', 'reject'],
+            'disbursements' => ['view', 'view_all', 'create', 'approve', 'reject'],
+            'receipts' => ['view', 'view_all', 'create', 'approve', 'reject'],
             'invoices' => ['view', 'view_all', 'create', 'update', 'submit', 'approve', 'reject'],
             'reports' => ['view', 'employee_profit', 'trip_date', 'trip_date_all', 'commissions'],
             'whatsapp' => ['view', 'view_all', 'reply', 'assign', 'bot_toggle', 'settings', 'admin_chats', 'kill_switch', 'link_client', 'erase', 'media', 'quick_replies', 'export', 'auto_rules', 'block', 'channels', 'outbox'],

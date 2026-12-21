@@ -34,6 +34,14 @@ class Receipt extends Model
         return $this->belongsTo(Client::class);
     }
 
+    /** ما يراه المستخدم (App\Support\RecordVisibility): يُطبَّق صراحةً في الشاشات، لا نطاقاً عاماً */
+    public function scopeVisibleTo($query, User $user)
+    {
+        \App\Support\RecordVisibility::constrainOwned($query, $user, 'receipts', $this->getTable());
+
+        return $query;
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

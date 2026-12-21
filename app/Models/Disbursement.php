@@ -41,6 +41,14 @@ class Disbursement extends Model
         return $this->belongsTo(Agent::class);
     }
 
+    /** ما يراه المستخدم (App\Support\RecordVisibility): يُطبَّق صراحةً في الشاشات، لا نطاقاً عاماً */
+    public function scopeVisibleTo($query, User $user)
+    {
+        \App\Support\RecordVisibility::constrainOwned($query, $user, 'disbursements', $this->getTable());
+
+        return $query;
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

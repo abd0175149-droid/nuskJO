@@ -3,6 +3,8 @@
 namespace Tests\Concerns;
 
 use App\Models\Client;
+use App\Models\Disbursement;
+use App\Models\Receipt;
 use App\Models\Employee;
 use App\Models\Invoice;
 use App\Models\User;
@@ -56,5 +58,49 @@ trait BuildsInvoices
             'share_percent' => $share, 'amount_jod' => $amount,
             'created_at' => now(), 'updated_at' => now(),
         ]);
+    }
+
+    /** عميل بمنشئ وموظف مسؤول اختياريين */
+    protected function rawClient(array $attrs = []): Client
+    {
+        return Client::factory()->create($attrs + ['is_active' => true, 'created_by' => null, 'employee_id' => null]);
+    }
+
+    /** سند قبض بإدخال مباشر (بلا قيد) */
+    protected function rawReceipt(array $attrs = []): Receipt
+    {
+        $id = DB::table('receipts')->insertGetId($attrs + [
+            'receipt_number' => 'REC-T-'.uniqid(),
+            'client_id' => $attrs['client_id'] ?? $this->rawClient()->id,
+            'amount_jod' => 50,
+            'payment_method' => 'cash',
+            'receipt_date' => '2026-12-10',
+            'status' => 'pending',
+            'created_by' => $attrs['created_by'] ?? User::factory()->create()->id,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return Receipt::findOrFail($id);
+    }
+
+    /** سند صرف بإدخال مباشر (بلا قيد)، على أول حساب في الشجرة أو حساب جديد */
+    protected function rawDisbursement(array $attrs = []): Disbursement
+    {
+        $account = DB::table('accounts')->value('id') ?? DB::table('accounts')->insertGetId([
+            'code' => '5999', 'name' => 'اختبار', 'type' => 'expense', 'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $id = DB::table('disbursements')->insertGetId($attrs + [
+            'disbursement_number' => 'DSB-T-'.uniqid(),
+            'account_id' => $account,
+            'amount' => 40,
+            'payment_method' => 'cash',
+            'disbursement_date' => '2026-12-10',
+            'description' => 'اختبار',
+            'status' => 'pending',
+            'created_by' => $attrs['created_by'] ?? User::factory()->create()->id,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return Disbursement::findOrFail($id);
     }
 }
