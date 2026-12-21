@@ -22,9 +22,11 @@ class DisbursementController extends Controller
     {
         $disbursements = Disbursement::query()
             ->with(['account:id,code,name,type', 'agent:id,name,code', 'creator:id,name', 'approver:id,name'])
-            ->when($request->search, fn ($q, $s) => $q->where('disbursement_number', 'like', "%{$s}%")
+            ->visibleTo(auth()->user())
+            // البحث مجمّع: orWhere بلا تجميع كان يتجاوز قيد الاطلاع والحالة
+            ->when($request->search, fn ($q, $s) => $q->where(fn ($w) => $w->where('disbursement_number', 'like', "%{$s}%")
                 ->orWhere('description', 'like', "%{$s}%")
-                ->orWhereHas('agent', fn ($q2) => $q2->where('name', 'like', "%{$s}%")))
+                ->orWhereHas('agent', fn ($q2) => $q2->where('name', 'like', "%{$s}%"))))
             ->when($request->status, fn ($q, $s) => $q->where('status', $s))
             ->when($request->agent_id, fn ($q, $id) => $q->where('agent_id', $id))
             ->orderByDesc('created_at')
@@ -199,6 +201,7 @@ class DisbursementController extends Controller
 
     public function print(Disbursement $disbursement)
     {
+        \App\Support\RecordVisibility::authorize($disbursement, auth()->user());
         $disbursement->load(['account:id,code,name', 'agent:id,name,code', 'creator:id,name', 'approver:id,name']);
 
         $template = \App\Models\Setting::where('key', 'print_template_financial')->first();

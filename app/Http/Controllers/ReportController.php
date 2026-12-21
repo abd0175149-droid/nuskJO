@@ -321,11 +321,9 @@ class ReportController extends Controller
         $rectQuery = Receipt::with('client:id,name')->whereDate('receipt_date', $date);
         $invQuery = Invoice::with(['client:id,name'])->whereDate('invoice_date', $date);
 
-        // الموظف يرى الملخص الخاص به فقط: السندات بمنشئها، والفواتير بقاعدة الاطلاع (أنشأها أو باعها أو له حصة)
-        if (!$user->isAdmin()) {
-            $disbQuery->where('created_by', $user->id);
-            $rectQuery->where('created_by', $user->id);
-        }
+        // الموظف يرى الملخص الخاص به فقط: السندات بمنشئها (إلا من يملك view_all)، والفواتير بقاعدة الاطلاع
+        $disbQuery->visibleTo($user);
+        $rectQuery->visibleTo($user);
         $invQuery->visibleTo($user);
 
         $disbursements = $disbQuery->get();

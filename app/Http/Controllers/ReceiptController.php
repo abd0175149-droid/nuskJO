@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exceptions\ApprovalConflict;
 use App\Models\Receipt;
 use App\Models\Client;
+use App\Support\RecordVisibility;
 use App\Services\NumberingService;
 use App\Services\BalanceService;
 use App\Services\AccountingService;
@@ -18,8 +19,10 @@ class ReceiptController extends Controller
     {
         $receipts = Receipt::query()
             ->with(['client:id,name,code', 'creator:id,name', 'approver:id,name'])
-            ->when($request->search, fn ($q, $s) => $q->where('receipt_number', 'like', "%{$s}%")
-                ->orWhereHas('client', fn ($q2) => $q2->where('name', 'like', "%{$s}%")))
+            ->visibleTo(auth()->user())
+            // البحث مجمّع: orWhere بلا تجميع كان يتجاوز قيد الاطلاع والحالة
+            ->when($request->search, fn ($q, $s) => $q->where(fn ($w) => $w->where('receipt_number', 'like', "%{$s}%")
+                ->orWhereHas('client', fn ($q2) => $q2->where('name', 'like', "%{$s}%"))))
             ->when($request->status, fn ($q, $s) => $q->where('status', $s))
             ->orderByDesc('created_at')
             ->paginate(15)
@@ -28,7 +31,7 @@ class ReceiptController extends Controller
         return Inertia::render('Receipts/Index', [
             'receipts' => $receipts,
             'filters' => $request->only(['search', 'status']),
-            'clients' => Client::where('is_active', true)->select('id', 'name', 'code')->get(),
+            'clients' => Client::where('is_active', true)->visibleTo(auth()->user())->select('id', 'name', 'code')->get(),
         ]);
     }
 
@@ -44,6 +47,11 @@ class ReceiptController extends Controller
             'check_bank' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:1000',
         ]);
+
+        // العميل يجب أن يكون من عملاء الموظف (القائمة لا تعرض غيرهم، والطلب قد يُصاغ يدوياً)
+        if (!Client::whereKey($validated['client_id'])->visibleTo(auth()->user())->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['client_id' => 'العميل غير موجود في عملائك']);
+        }
 
         // العمولة فقط عند الدفع البنكي
         if ($validated['payment_method'] !== 'bank') {
@@ -201,6 +209,7 @@ class ReceiptController extends Controller
 
     public function print(Receipt $receipt)
     {
+        RecordVisibility::authorize($receipt, auth()->user());
         $receipt->load(['client:id,name,code', 'creator:id,name', 'approver:id,name']);
 
         $template = \App\Models\Setting::where('key', 'print_template_financial')->first();
