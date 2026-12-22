@@ -13,7 +13,7 @@ use Tests\TestCase;
 
 /**
  * العميل يظهر للموظف إن أنشأه أو كان مسؤوله أو له عليه فاتورة أو سند. غيرهم لا يظهر في القائمة ولا الصفحة
- * ولا الاختيار ولا تقرير الذمم؛ ويصل إليه الموظف بالرقم الكامل فقط عند إصدار فاتورة.
+ * ولا تقرير الذمم. لكن نموذج الفاتورة يعرض كل العملاء النشطين: أي موظف يفوتر أي عميل.
  */
 class OwnClientsTest extends TestCase
 {
@@ -88,11 +88,15 @@ class OwnClientsTest extends TestCase
         $this->assertSame('قبل', $own->fresh()->name);
     }
 
-    public function test_invoices_page_offers_visible_clients_only(): void
+    public function test_invoices_page_offers_every_active_client(): void
     {
-        $clients = $this->props('/invoices', 'Invoices/Index')['clients'];
+        $inactive = $this->rawClient(['created_by' => $this->me->id, 'is_active' => false]);
 
-        $this->assertSame([$this->mine->id], array_column($clients, 'id'));
+        $ids = array_column($this->props('/invoices', 'Invoices/Index')['clients'], 'id');
+        sort($ids);
+
+        $this->assertSame([$this->mine->id, $this->theirs->id], $ids);
+        $this->assertNotContains($inactive->id, $ids);
     }
 
     public function test_clients_balances_report_lists_visible_clients_only(): void
@@ -110,16 +114,25 @@ class OwnClientsTest extends TestCase
         $this->actingAs($this->me)->getJson('/api/clients/by-phone?phone=0793333333')->assertNotFound();
     }
 
-    public function test_invoice_for_a_colleagues_client_needs_their_full_phone_then_client_becomes_visible(): void
+    public function test_invoice_for_a_colleagues_client_is_saved_without_phone_and_seen_by_creator_and_responsible(): void
     {
-        $this->actingAs($this->me)->post('/invoices', $this->invoicePayload($this->theirs->id))
-            ->assertSessionHasErrors('client_id');
-        $this->assertSame(0, Invoice::count());
+        $responsible = User::factory()->withPermissions(['invoices.view', 'clients.view'])->create();
+        $this->theirs->update(['employee_id' => $this->employeeFor($responsible)->id]);
+        $third = User::factory()->withPermissions(['invoices.view', 'clients.view'])->create();
+        $this->employeeFor($third);
+        $this->assertNotContains($this->theirs->id, Client::visibleTo($this->me)->pluck('id')->all());
 
-        $this->actingAs($this->me)->post('/invoices', $this->invoicePayload($this->theirs->id, '0792222222'))
+        $this->actingAs($this->me)->post('/invoices', $this->invoicePayload($this->theirs->id))
             ->assertSessionHasNoErrors();
-        $this->assertSame($this->theirs->id, Invoice::sole()->client_id);
+
+        $invoice = Invoice::sole();
+        $this->assertSame($this->theirs->id, (int) $invoice->client_id);
+        $this->assertTrue(\App\Support\InvoiceVisibility::allows($invoice, $this->me));
+        $this->assertTrue(\App\Support\InvoiceVisibility::allows($invoice, $responsible));
+        $this->assertFalse(\App\Support\InvoiceVisibility::allows($invoice, $third));
+        // بعد الفاتورة يصير العميل ظاهراً لمن فوتره، ويبقى خافياً عن موظف ثالث
         $this->assertContains($this->theirs->id, Client::visibleTo($this->me)->pluck('id')->all());
+        $this->assertNotContains($this->theirs->id, Client::visibleTo($third)->pluck('id')->all());
     }
 
     public function test_client_statement_prints_directly_and_accounting_pages_stay_closed_in_log_mode(): void

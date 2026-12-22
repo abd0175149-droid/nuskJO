@@ -37,7 +37,7 @@ class Receipt extends Model
     /** ما يراه المستخدم (App\Support\RecordVisibility): يُطبَّق صراحةً في الشاشات، لا نطاقاً عاماً */
     public function scopeVisibleTo($query, User $user)
     {
-        \App\Support\RecordVisibility::constrainOwned($query, $user, 'receipts', $this->getTable());
+        \App\Support\RecordVisibility::constrainReceipts($query, $user, $this->getTable());
 
         return $query;
     }

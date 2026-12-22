@@ -100,7 +100,7 @@
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">العميل *</label>
                             <SearchableSelect v-model="pos.client_id" :options="clientOptions" placeholder="اختر العميل" search-placeholder="ابحث عن عميل..." @change="onClientSelect" />
-                            <p class="text-xs mt-1" :class="phoneLookup.found ? 'text-green-600' : 'text-gray-400'" data-test="client-phone-hint">{{ phoneLookup.msg || 'عميل زميل؟ اكتب رقم هاتفه كاملاً في «هاتف العميل»' }}</p>
+                            <p v-if="phoneLookup.msg" class="text-xs mt-1" :class="phoneLookup.found ? 'text-green-600' : 'text-gray-400'" data-test="client-phone-hint">{{ phoneLookup.msg }}</p>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">هاتف العميل</label>
@@ -274,7 +274,7 @@ const pos = reactive({
 
 // خيارات القوائم
 const agentOptions = computed(() => props.agents.map(a => ({ value: a.id, label: `${a.name} (${a.code})` })));
-// عملاء الموظف، ومعهم عميل زميل وُجد برقمه الكامل (api/clients/by-phone)
+// كل العملاء النشطين، ومعهم عميل وُجد برقمه الكامل ولم يكن في القائمة (api/clients/by-phone)
 const extraClients = ref([]);
 const allClients = computed(() => [...props.clients, ...extraClients.value.filter(x => !props.clients.some(c => c.id === x.id))]);
 const clientOptions = computed(() => allClients.value.map(c => ({ value: c.id, label: `${c.name} (${c.code})` })));

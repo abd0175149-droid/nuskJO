@@ -46,6 +46,7 @@
 - [superpowers/plans/2026-12-18-invoice-visibility-commissions.md](superpowers/plans/2026-12-18-invoice-visibility-commissions.md) — خطة تنفيذ التصميم نفسه.
 - [superpowers/specs/2026-12-21-own-records-visibility-design.md](superpowers/specs/2026-12-21-own-records-visibility-design.md) — تصميم اطلاع الموظف على سنداته وعملائه وحدها (قرار المالك 2026-12-21).
 - [superpowers/plans/2026-12-21-own-records-visibility.md](superpowers/plans/2026-12-21-own-records-visibility.md) — خطة تنفيذ التصميم نفسه.
+- [superpowers/specs/2026-12-22-any-client-entry-design.md](superpowers/specs/2026-12-22-any-client-entry-design.md) — أي موظف يفوتر ويقبض من أي عميل، ويرى السجل مسؤول العميل (قرار المالك 2026-12-22).
 - [../SECURITY.md](../SECURITY.md) — سياسة الإبلاغ عن الثغرات، و`public/.well-known/security.txt`.
 - [../CHANGELOG.md](../CHANGELOG.md) — التغييرات وملاحظات الترقية والتراجع.
 

@@ -31,7 +31,8 @@ class ReceiptController extends Controller
         return Inertia::render('Receipts/Index', [
             'receipts' => $receipts,
             'filters' => $request->only(['search', 'status']),
-            'clients' => Client::where('is_active', true)->visibleTo(auth()->user())->select('id', 'name', 'code')->get(),
+            // أي موظف يقبض من أي عميل نشط؛ تصفّح العميل نفسه يبقى مقيّداً في صفحة العملاء
+            'clients' => Client::where('is_active', true)->select('id', 'name', 'code')->get(),
         ]);
     }
 
@@ -47,11 +48,6 @@ class ReceiptController extends Controller
             'check_bank' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:1000',
         ]);
-
-        // العميل يجب أن يكون من عملاء الموظف (القائمة لا تعرض غيرهم، والطلب قد يُصاغ يدوياً)
-        if (!Client::whereKey($validated['client_id'])->visibleTo(auth()->user())->exists()) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['client_id' => 'العميل غير موجود في عملائك']);
-        }
 
         // العمولة فقط عند الدفع البنكي
         if ($validated['payment_method'] !== 'bank') {

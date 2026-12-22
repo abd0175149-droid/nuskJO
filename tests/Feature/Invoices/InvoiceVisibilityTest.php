@@ -11,7 +11,8 @@ use Tests\Concerns\BuildsInvoices;
 use Tests\TestCase;
 
 /**
- * «فاتورتي» = أنشأتها، أو أنا بائعها، أو لي حصة في عمولتها. ومن يملك invoices.view_all يرى الكل.
+ * «فاتورتي» = أنشأتها، أو أنا بائعها، أو لي حصة في عمولتها، أو أنا الموظف المسؤول عن عميلها.
+ * ومن يملك invoices.view_all يرى الكل.
  */
 class InvoiceVisibilityTest extends TestCase
 {
@@ -65,6 +66,22 @@ class InvoiceVisibilityTest extends TestCase
         $this->rawInvoice(['created_by' => $this->colleague->id, 'sold_by' => $colEmp->id]);
 
         $this->assertSees($this->me, [$shared->id]);
+    }
+
+    public function test_clients_responsible_employee_sees_invoice_a_colleague_entered(): void
+    {
+        $myEmp = $this->employeeFor($this->me);
+        $colEmp = $this->employeeFor($this->colleague);
+        $myClient = $this->rawClient(['employee_id' => $myEmp->id]);
+        $theirClient = $this->rawClient(['employee_id' => $colEmp->id]);
+        $onMine = $this->rawInvoice(['created_by' => $this->colleague->id, 'sold_by' => $colEmp->id, 'client_id' => $myClient->id]);
+        $this->rawInvoice(['created_by' => $this->colleague->id, 'sold_by' => $colEmp->id, 'client_id' => $theirClient->id]);
+
+        $this->assertSees($this->me, [$onMine->id]);
+
+        $q = DB::table('invoices as i');
+        InvoiceVisibility::constrain($q, $this->me, 'i');
+        $this->assertSame([$onMine->id], $q->pluck('i.id')->map(fn ($v) => (int) $v)->all());
     }
 
     public function test_stranger_sees_nothing(): void

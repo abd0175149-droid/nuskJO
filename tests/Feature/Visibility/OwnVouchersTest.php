@@ -12,7 +12,7 @@ use Tests\TestCase;
 
 /**
  * سندات القبض والصرف: الموظف يرى ما أنشأه وحده في القائمة والبحث والطباعة والملخص اليومي،
- * ولا يحفظ سند قبض لعميل لا يراه. ومن يملك view_all يرى الكل.
+ * ويسجّل سند قبض لأي عميل نشط، فيراه هو والموظف المسؤول عن العميل. ومن يملك view_all يرى الكل.
  */
 class OwnVouchersTest extends TestCase
 {
@@ -61,20 +61,34 @@ class OwnVouchersTest extends TestCase
         $this->assertCount(2, $this->props('/receipts', $admin, 'Receipts/Index')['receipts']['data']);
     }
 
-    public function test_receipts_index_client_picker_holds_visible_clients_only(): void
+    public function test_receipts_index_client_picker_holds_every_active_client(): void
     {
-        $clients = $this->props('/receipts', $this->me, 'Receipts/Index')['clients'];
+        $inactive = $this->rawClient(['created_by' => $this->me->id, 'is_active' => false]);
 
-        $this->assertSame([$this->myClient->id], array_column($clients, 'id'));
+        $ids = array_column($this->props('/receipts', $this->me, 'Receipts/Index')['clients'], 'id');
+        sort($ids);
+
+        $this->assertSame([$this->myClient->id, $this->theirClient->id], $ids);
+        $this->assertNotContains($inactive->id, $ids);
     }
 
-    public function test_receipt_for_invisible_client_is_refused(): void
+    public function test_receipt_for_a_colleagues_client_is_saved_and_seen_by_creator_and_responsible_only(): void
     {
-        $this->actingAs($this->me)->post('/receipts', [
-            'client_id' => $this->theirClient->id, 'amount_jod' => 10, 'payment_method' => 'cash',
-        ])->assertSessionHasErrors('client_id');
+        $responsible = User::factory()->withPermissions(['receipts.view'])->create();
+        $client = $this->rawClient(['created_by' => $this->colleague->id, 'employee_id' => $this->employeeFor($responsible)->id]);
+        $third = User::factory()->withPermissions(['receipts.view'])->create();
+        $this->employeeFor($third);
 
-        $this->assertSame(0, Receipt::count());
+        $this->actingAs($this->me)->post('/receipts', [
+            'client_id' => $client->id, 'amount_jod' => 10, 'payment_method' => 'cash',
+        ])->assertSessionHasNoErrors();
+
+        $receipt = Receipt::sole();
+        $this->assertSame($client->id, (int) $receipt->client_id);
+        $this->assertTrue(\App\Support\RecordVisibility::allows($receipt, $this->me));
+        $this->assertTrue(\App\Support\RecordVisibility::allows($receipt, $responsible));
+        $this->assertFalse(\App\Support\RecordVisibility::allows($receipt, $third));
+        $this->assertFalse(\App\Support\RecordVisibility::allows($receipt, $this->colleague));
     }
 
     public function test_disbursements_index_lists_own_only_and_search_does_not_leak(): void

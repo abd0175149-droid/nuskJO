@@ -8,8 +8,9 @@ use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
- * من يرى الفاتورة (2026-12-18): من يملك invoices.view_all يرى الكل، وغيره يرى «فاتورته» فقط:
- * أنشأها، أو هو بائعها (sold_by)، أو له حصة في عمولتها.
+ * من يرى الفاتورة (2026-12-18، ووُسّع 2026-12-22): من يملك invoices.view_all يرى الكل، وغيره يرى «فاتورته» فقط:
+ * أنشأها، أو هو بائعها (sold_by)، أو له حصة في عمولتها، أو هو الموظف المسؤول عن عميلها (clients.employee_id).
+ * أي موظف يفوتر أي عميل، فيراها من أدخلها ومسؤول العميل والمدير.
  *
  * تُطبَّق صراحةً في كل شاشة وكل مسار برقم فاتورة، لا نطاقاً عاماً على Invoice: عدّ مقاعد العرض
  * والقيود والمصالحة وكشف العميل وتوزيع الدفعات (FIFO) يجب أن ترى كل الفواتير.
@@ -37,7 +38,10 @@ final class InvoiceVisibility
                 $q->orWhere("{$table}.sold_by", $employeeId)
                     ->orWhereExists(fn ($sub) => $sub->selectRaw('1')->from('invoice_commissions')
                         ->whereColumn('invoice_commissions.invoice_id', "{$table}.id")
-                        ->where('invoice_commissions.employee_id', $employeeId));
+                        ->where('invoice_commissions.employee_id', $employeeId))
+                    ->orWhereExists(fn ($sub) => $sub->selectRaw('1')->from('clients')
+                        ->whereColumn('clients.id', "{$table}.client_id")
+                        ->where('clients.employee_id', $employeeId));
             }
         });
     }
@@ -53,7 +57,8 @@ final class InvoiceVisibility
         }
 
         return (int) $invoice->sold_by === (int) $employeeId
-            || $invoice->commissions()->where('employee_id', $employeeId)->exists();
+            || $invoice->commissions()->where('employee_id', $employeeId)->exists()
+            || \App\Models\Client::whereKey($invoice->client_id)->where('employee_id', $employeeId)->exists();
     }
 
     /** 404 لا 403: لا يكشف للموظف أن فاتورة بهذا الرقم موجودة */

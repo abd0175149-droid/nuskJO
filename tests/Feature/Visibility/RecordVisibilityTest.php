@@ -15,7 +15,7 @@ use Tests\Concerns\BuildsInvoices;
 use Tests\TestCase;
 
 /**
- * السند يراه منشئه، والعميل يراه منشئه أو موظفه المسؤول أو من له عليه فاتورة يراها أو سند قبض أنشأه.
+ * سند القبض يراه منشئه والموظف المسؤول عن عميله، وسند الصرف (بلا عميل) يراه منشئه. والعميل يراه منشئه أو موظفه المسؤول أو من له عليه فاتورة يراها أو سند قبض أنشأه.
  * ومن يملك {module}.view_all يرى الكل.
  */
 class RecordVisibilityTest extends TestCase
@@ -86,6 +86,23 @@ class RecordVisibilityTest extends TestCase
         $this->assertVisible(Disbursement::class, $this->me, [$myDisb->id]);
         $this->assertVisible(Receipt::class, $this->admin, [$myReceipt->id, $theirReceipt->id]);
         $this->assertVisible(Disbursement::class, $this->admin, [$myDisb->id, $theirDisb->id]);
+    }
+
+    public function test_receipt_is_visible_to_the_clients_responsible_employee(): void
+    {
+        $myEmp = $this->employeeFor($this->me);
+        $theirEmp = $this->employeeFor($this->colleague);
+        $myClient = $this->rawClient(['employee_id' => $myEmp->id]);
+        $theirClient = $this->rawClient(['employee_id' => $theirEmp->id]);
+        $unassigned = $this->rawClient();
+
+        $onMine = $this->rawReceipt(['created_by' => $this->colleague->id, 'client_id' => $myClient->id]);
+        $this->rawReceipt(['created_by' => $this->colleague->id, 'client_id' => $theirClient->id]);
+        $this->rawReceipt(['created_by' => $this->colleague->id, 'client_id' => $unassigned->id]);
+        $myOwn = $this->rawReceipt(['created_by' => $this->me->id, 'client_id' => $theirClient->id]);
+
+        $this->assertVisible(Receipt::class, $this->me, [$onMine->id, $myOwn->id]);
+        $this->assertVisible(Receipt::class, $this->admin, Receipt::pluck('id')->all());
     }
 
     public function test_client_visibility_matrix(): void

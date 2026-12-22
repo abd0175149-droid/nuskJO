@@ -12,7 +12,8 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
  * من يرى السند والعميل (2026-12-21، يكمل InvoiceVisibility):
- *  - سند القبض والصرف: منشئه وحده، ومن يملك receipts.view_all / disbursements.view_all يرى الكل.
+ *  - سند القبض: منشئه والموظف المسؤول عن عميله (2026-12-22: أي موظف يقبض من أي عميل).
+ *  - سند الصرف: منشئه وحده (لا عميل له). ومن يملك receipts.view_all / disbursements.view_all يرى الكل.
  *  - العميل: منشئه، أو موظفه المسؤول، أو من له عليه فاتورة يراها، أو سند قبض أنشأه. وclients.view_all يرى الكل.
  *
  * تُطبَّق صراحةً في كل شاشة ومسار برقم، لا نطاقاً عاماً: القيود والأرصدة وFIFO وكشف العميل ترى كل السجلات.
@@ -31,6 +32,25 @@ final class RecordVisibility
         if (!self::seesAll($user, $module)) {
             $query->where("{$table}.created_by", $user->id);
         }
+    }
+
+    /** سند القبض: منشئه، أو الموظف المسؤول عن عميله */
+    public static function constrainReceipts(EloquentBuilder|QueryBuilder $query, User $user, string $table = 'receipts'): void
+    {
+        if (self::seesAll($user, 'receipts')) {
+            return;
+        }
+
+        $employeeId = $user->employee?->id;
+        $query->where(function ($q) use ($user, $employeeId, $table) {
+            $q->where("{$table}.created_by", $user->id);
+            // بلا ملف موظف لا مقارنة مع NULL تفتح سندات العملاء غير المُسندين
+            if ($employeeId) {
+                $q->orWhereExists(fn ($sub) => $sub->selectRaw('1')->from('clients')
+                    ->whereColumn('clients.id', "{$table}.client_id")
+                    ->where('clients.employee_id', $employeeId));
+            }
+        });
     }
 
     public static function constrainClients(EloquentBuilder|QueryBuilder $query, User $user, string $table = 'clients'): void
@@ -61,7 +81,7 @@ final class RecordVisibility
     public static function allows(Model $model, User $user): bool
     {
         return match (true) {
-            $model instanceof Receipt => self::seesAll($user, 'receipts') || (int) $model->created_by === (int) $user->id,
+            $model instanceof Receipt => Receipt::query()->whereKey($model->getKey())->visibleTo($user)->exists(),
             $model instanceof Disbursement => self::seesAll($user, 'disbursements') || (int) $model->created_by === (int) $user->id,
             $model instanceof Client => Client::query()->whereKey($model->getKey())->visibleTo($user)->exists(),
             default => false,

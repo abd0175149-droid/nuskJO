@@ -254,7 +254,7 @@ class ClientController extends Controller
         }
 
         throw \Illuminate\Validation\ValidationException::withMessages([
-            'phone' => "هذا الرقم لعميل قائم عند زميل ({$same->first()->code}). لإصدار فاتورة له اختره في الفاتورة بكتابة رقمه كاملاً.",
+            'phone' => "هذا الرقم لعميل قائم ({$same->first()->code} — {$same->first()->name}). لا تُنشئه من جديد: اختره من قائمة العملاء في الفاتورة أو سند القبض.",
         ]);
     }
 }

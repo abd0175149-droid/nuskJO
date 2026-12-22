@@ -49,7 +49,8 @@ class InvoiceController extends Controller
             'invoices' => $invoices,
             'filters' => $request->only(['search', 'status', 'offer']),
             'agents' => Agent::where('is_active', true)->select('id', 'name', 'code', 'currency')->get(),
-            'clients' => Client::where('is_active', true)->visibleTo(auth()->user())->select('id', 'name', 'code', 'phone')->get(),
+            // أي موظف يفوتر أي عميل نشط؛ تصفّح العميل نفسه يبقى مقيّداً في صفحة العملاء
+            'clients' => Client::where('is_active', true)->select('id', 'name', 'code', 'phone')->get(),
             'services' => Service::where('is_active', true)->get(),
             'employees' => \App\Models\Employee::with('user:id,name')->where('is_active', true)->get()
                 ->map(fn ($e) => ['id' => $e->id, 'name' => $e->user?->name ?? ('موظف #' . $e->id)])
@@ -560,7 +561,6 @@ class InvoiceController extends Controller
         ], [
             'trip_date.required' => 'تاريخ السفر مطلوب لحفظ الفاتورة',
         ]);
-        $this->assertClientUsable((int) $validated['client_id'], $validated['client_phone'] ?? null);
 
         DB::transaction(function () use ($validated) {
             $rate = self::rate();
@@ -784,22 +784,7 @@ class InvoiceController extends Controller
         return back()->with('success', "تم فتح الفاتورة {$invoice->invoice_number} للتعديل");
     }
 
-    /**
-     * عميل الفاتورة: من عملاء الموظف، أو عميل زميل يُثبت الموظف معرفته برقمه الكامل (client_phone يطابقه)،
-     * أو عميل الفاتورة نفسها عند تعديلها. المعرّف وحده لا يكفي: الأرقام متتالية ويسهل تخمينها.
-     */
-    private function assertClientUsable(int $clientId, ?string $phone, ?Invoice $invoice = null): void
-    {
-        if (($invoice && (int) $invoice->client_id === $clientId)
-            || Client::whereKey($clientId)->visibleTo(auth()->user())->exists()
-            || Client::findByPhone($phone)?->id === $clientId) {
-            return;
-        }
-
-        throw ValidationException::withMessages(['client_id' => 'العميل غير موجود في عملائك. لعميل زميل اكتب رقم هاتفه كاملاً.']);
-    }
-
-    /** عميل برقم هاتفه الكامل (للوصول إلى عميل زميل عند إصدار فاتورة): مطابقة تامة فقط، وإلا 404 */
+    /** عميل برقم هاتفه الكامل (يختاره تلقائياً في نموذج الفاتورة إن لم يُختر عميل): مطابقة تامة فقط، وإلا 404 */
     public function clientByPhone(Request $request)
     {
         abort_unless(auth()->user()->can('invoices.create'), 403);
@@ -843,7 +828,6 @@ class InvoiceController extends Controller
         ], [
             'trip_date.required' => 'تاريخ السفر مطلوب لحفظ الفاتورة',
         ]);
-        $this->assertClientUsable((int) $validated['client_id'], $validated['client_phone'] ?? null, $invoice);
 
         DB::transaction(function () use ($invoice, $validated) {
             $rate = self::rate();
