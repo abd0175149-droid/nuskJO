@@ -18,8 +18,9 @@
       </svg>
     </button>
 
-    <!-- القائمة المنسدلة -->
-    <Teleport to="body">
+    <!-- القائمة المنسدلة: داخل <dialog> الذي يحويها إن وُجد، فالنافذة الأصلية في الطبقة العليا وما خارجها
+         (ومنه body) يظهر خلفها ولا يُنقر مهما علا z-index. وإلا في body كي لا يقصّها overflow الأب -->
+    <Teleport :to="teleportTarget">
       <div
         v-if="isOpen"
         ref="dropdownRef"
@@ -97,6 +98,7 @@ const searchInput = ref(null);
 const listRef = ref(null);
 const dropdownRef = ref(null);
 const dropdownPos = ref({ top: 0, left: 0, width: 0, openUp: false });
+const teleportTarget = ref('body');
 
 // حساب موقع القائمة
 const dropdownStyle = computed(() => ({
@@ -140,6 +142,7 @@ function toggle() {
 }
 
 function open() {
+  teleportTarget.value = wrapper.value?.closest('dialog') || 'body';
   calcPosition();
   isOpen.value = true;
   search.value = '';
